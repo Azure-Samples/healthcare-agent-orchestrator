@@ -138,12 +138,12 @@ class AgentEvaluationMetric(EvaluationMetric):
 
         import yaml
 
-        # Find config path relative to current file
+        # Scenarios live in src/scenarios; this file is src/evaluation/metrics/base.py
         current_dir = Path(__file__).parent
-        yaml_path = current_dir.parents[2] / "scenarios" / scenario / "config" / "agents.yaml"
+        yaml_path = current_dir.parents[1] / "scenarios" / scenario / "config" / "agents.yaml"
 
         try:
-            with open(yaml_path, 'r') as f:
+            with open(yaml_path, 'r', encoding='utf-8') as f:
                 agents_config = yaml.safe_load(f)
                 return [agent['name'] for agent in agents_config
                         if isinstance(agent, dict) and 'name' in agent]
