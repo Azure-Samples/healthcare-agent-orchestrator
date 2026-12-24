@@ -108,8 +108,12 @@ Your response must begin with "Rating: X" where X is your score (1-5), followed 
         """Extract agent names from orchestrator's plan message."""
         # Look for agent names in format: **agentname**
         agents = re.findall(r'\*\*([\w-]+)\*\*', message)
-        # Filter using dynamically loaded valid agents
-        return [agent for agent in agents if agent.lower() in self.valid_agents]
+        # Filter using dynamically loaded valid agents; scenario agent names are mixed case, e.g. PatientHistory
+        valid_agents = {agent.lower() for agent in self.valid_agents}
+        return [agent for agent in agents if agent.lower() in valid_agents]
+
+    def _is_planned_agent(self, name: str | None) -> bool:
+        return bool(name) and name.lower() in {agent.lower() for agent in self.planned_agents}
 
     def _split_chat_history(self, chat_history: ChatHistory) -> list[ChatHistory]:
         """
@@ -121,6 +125,8 @@ Your response must begin with "Rating: X" where X is your score (1-5), followed 
         """
         segments = []
         messages = [msg for msg in chat_history.messages if msg.content]
+        # Planned agents belong to this chat only; one evaluator instance is reused for every chat.
+        self.planned_agents = []
 
         current_segment = ChatHistory()
         current_trigger = None
@@ -152,7 +158,7 @@ Your response must begin with "Rating: X" where X is your score (1-5), followed 
                 # 2. A planned agent from initial outline
                 # 3. An agent-to-agent interaction helping complete the task
                 if (current_orchestrator or
-                    msg.name in self.planned_agents or
+                    self._is_planned_agent(msg.name) or
                         (last_agent and last_agent != msg.name)):
                     current_segment.add_message(msg)
                     last_agent = msg.name
@@ -262,7 +268,7 @@ Your response must begin with "Rating: X" where X is your score (1-5), followed 
                     "selected_agent": selected_agent,
                     "agent_response": agent_response,
                     "patient_id": patient_id,
-                    "is_planned_agent": selected_agent in self.planned_agents
+                    "is_planned_agent": self._is_planned_agent(selected_agent)
                 }
             })
 
